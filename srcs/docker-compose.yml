@@ -1,0 +1,118 @@
+version: "3.8"
+
+services:
+  nginx:
+    build:
+      # Context defines the build context for Docker image creation (limited to nginx directory for isolation)
+      # Restrict access to files and directories
+      context: requirements/nginx
+      # Build from Dockerfile in requirements/nginx/
+      dockerfile: Dockerfile
+    container_name: nginx
+    depends_on:
+      - wordpress
+    # Without ports: external requests wouldn't reach nginx
+    # The inception bridge network is internal, and port mapping is needed to expose services to the host
+    ports:
+      # Subject requirement: TLSv1.2 or TLSv1.3 only (HTTPS on port 443)
+      # HTTP (port 80) is forbidden
+      - "443:443"
+    volumes:
+      # Mount WordPress files to serve static content and PHP files
+      # Note: Despite having a named volume syntax, this is actually a bind mount
+      # because it uses an absolute or relative path from the host filesystem
+      - wordpress_data:/var/www/html
+    networks:
+      - inception
+    # Ensures container auto-restarts if it crashes
+    restart: always
+
+  mariadb:
+    build: requirements/mariadb
+    container_name: mariadb
+    volumes:
+      # Database files must persist across container restarts
+      # Stored in /var/lib/mysql inside container
+      # Note: Despite having a named volume syntax, this is actually a bind mount
+      # because it uses an absolute or relative path from the host filesystem
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - inception
+    restart: always
+    env_file:
+      # Contains: MYSQL_DATABASE, MYSQL_USER (non-sensitive data)
+      - .env
+    secrets:
+      # Docker secrets for sensitive passwords
+      - db_root_password
+      - db_password
+
+  wordpress:
+    build: requirements/wordpress
+    container_name: wordpress
+    depends_on:
+      # WordPress needs database to be available
+      - mariadb
+    volumes:
+      # WordPress installation, themes, plugins, and uploads
+      # Note: Despite having a named volume syntax, this is actually a bind mount
+      # because it uses an absolute or relative path from the host filesystem
+      - wordpress_data:/var/www/html
+    networks:
+      - inception
+    restart: always
+    env_file:
+      # Contains: WordPress site settings and database connection info (non-passwords)
+      - .env
+    secrets:
+      # Docker secrets for sensitive passwords
+      - db_password
+      - credentials
+
+# Define Docker secrets (files containing sensitive information)
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  credentials:
+    file: ../secrets/credentials.txt
+
+# Using bind mount instead of named volume because we need direct access to host files.
+# With named volume you can't simply go to your ${HOME} folder and see the files. You would have to use Docker commands
+# to "inspect" the volume, discover that "hidden" path and access it (usually as root), which is not practical.
+# The idea is that Docker manages 100% of that data.
+volumes:
+  mariadb_data:
+      # 'type' especifica o tipo de filesystem. Ao usar 'bind', 
+      # não estamos criando um novo filesystem, apenas espelhando 
+      # um diretório. 'none' é o valor correto aqui.
+      type: none
+      # Bind mount option: directly mount host directory into container
+      # Bind mount allows data to survive 'docker-compose down -v'
+      # and makes backups easier (direct host access)
+      o: bind
+      # é usado, 'device' especifica O CAMINHO ABSOLUTO NA MÁQUINA HOST que você quer "espelhar".
+      device: /home/mde-souz/data/mariadb
+
+# Using bind mount instead of named volume because we need direct access to host files.
+  wordpress_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      # Shared between WordPress (PHP-FPM) and NGINX containers
+      device: /home/mde-souz/data/wordpress
+
+# Bridge network for container communication within the Inception project
+# - Docker creates this isolated network when running docker-compose up
+# - Each service (nginx, mariadb, wordpress) connects to this virtual network
+# - Containers are isolated from the host network and external networks by default
+# - Built-in DNS allows containers to resolve each other by service name
+#   (e.g., wordpress can connect to mariadb:3306, nginx can reach wordpress:9000)
+# - Only exposed ports (like 443 for nginx) are accessible from the host
+networks:
+  inception:
+    # Bridge network enables containers to communicate using service names
+    # (e.g., wordpress can reach mariadb:3306)
+    driver: bridge
