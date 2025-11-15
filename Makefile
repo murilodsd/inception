@@ -10,17 +10,21 @@ up:
 	@printf "Building configuration ${NAME}...\n"
 	@mkdir -p $(DATA_PATH)/wordpress
 	@mkdir -p $(DATA_PATH)/mariadb
-#	Build das imagens (necessário antes de inspecionar usuários dentro dos containers).
-	@docker-compose -f $(COMPOSE_FILE) build
+#	Build das imagens sem usar cache, garantindo sempre imagens novas
+#	--no-cache: Não usa cache durante o build
+#	--pull: Sempre puxa a imagem base mais recente
+	@docker-compose -f $(COMPOSE_FILE) build --no-cache --pull
+	@chmod +x srcs/requirements/wordpress/tools/init-wordpress.sh
+	@chmod +x srcs/requirements/mariadb/tools/init-db.sh
 #	Detecção dinâmica dos UIDs dentro das imagens já construídas.
 #	Para WordPress tenta www-data, senão fallback para nobody.
-	@WP_UID=$$(docker-compose -f $(COMPOSE_FILE) run --rm wordpress sh -c 'id -u www-data 2>/dev/null || id -u nobody'); \
-	DB_UID=$$(docker-compose -f $(COMPOSE_FILE) run --rm mariadb sh -c 'id -u mysql'); \
-	printf "Detected WordPress UID=%s MariaDB UID=%s\n" $$WP_UID $$DB_UID; \
-	sudo chown -R $$WP_UID:$$WP_UID $(DATA_PATH)/wordpress; \
-	sudo chown -R $$DB_UID:$$DB_UID $(DATA_PATH)/mariadb
+	@sudo chown -R 82:82 $(DATA_PATH)/wordpress
+	@sudo chown -R 999:999 $(DATA_PATH)/mariadb
+	@sudo chmod -R 755 $(DATA_PATH)/wordpress
+	@sudo chmod -R 755 $(DATA_PATH)/mariadb
 #	Sobe os serviços já com permissões corretas
-	@docker-compose -f $(COMPOSE_FILE) up -d --build
+#	--force-recreate: Força a recriação dos containers mesmo se não houver mudanças
+	@docker-compose -f $(COMPOSE_FILE) up -d --build --force-recreate
 
 # Stop and remove containers
 down:

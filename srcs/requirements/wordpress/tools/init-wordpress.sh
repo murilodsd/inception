@@ -8,7 +8,7 @@ set -e
 echo "=== WordPress Initialization Started ==="
 
 # Read passwords from Docker secrets
-WORDPRESS_DB_PASSWORD=$(cat /run/secrets/db_password)
+export WORDPRESS_DB_PASSWORD=$(cat /run/secrets/db_password)
 
 # Read WordPress credentials from secrets file
 # Format: admin:password\nuser:password
@@ -33,14 +33,21 @@ if [ -z "$WORDPRESS_DB_PASSWORD" ] || [ -z "$WP_ADMIN_PASSWORD" ] || [ -z "$WP_U
 fi
 
 # Wait for MariaDB to be ready
-# O docker-compose garante que o contêiner mariadb inicie antes do wordpres,s
-# mas não garante que o serviço do banco de dados dentro dele esteja pronto para aceitar conexões.
-echo "Waiting for MariaDB to be ready..."
-until wp db check --allow-root 2>/dev/null; do
-    echo "MariaDB is unavailable - sleeping"
+DB_HOST_ONLY=$(echo $WORDPRESS_DB_HOST | cut -d: -f1)
+
+echo "Waiting for MariaDB and database '$WORDPRESS_DB_NAME' at $DB_HOST_ONLY..."
+
+# Single check: server + credentials + database existence
+until mysql -h"$DB_HOST_ONLY" \
+            -u"$WORDPRESS_DB_USER" \
+            -p"$WORDPRESS_DB_PASSWORD" \
+            -e "SELECT 1;" \
+            "$WORDPRESS_DB_NAME" >/dev/null 2>&1; do
+    echo "MariaDB or database is unavailable - sleeping"
     sleep 3
 done
-echo "MariaDB is up and running!"
+
+echo "MariaDB and database are ready!"
 
 # Check if WordPress is already installed
 # Garante que o script de instalação (download, criação de usuários) só rode na primeira vez

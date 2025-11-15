@@ -23,8 +23,9 @@ RUN apk add --no-cache \
 
 # Create directory for MariaDB runtime files (PID file, socket, etc.)
 # This directory is required for MariaDB to store temporary runtime data
-RUN mkdir -p /run/mysqld
-RUN chown -R mysql:mysql /run/mysqld
+RUN mkdir -p /run/mysqld && \
+    chown -R mysql:mysql /run/mysqld
+
 
 # Copy initialization script from the host machine into the container
 # This script will set up the database, users, and permissions
@@ -36,7 +37,11 @@ RUN chmod +x /usr/local/bin/init-db.sh
 # 4. Stop temporary instance
 # 5. Start MariaDB in foreground mode
 
-
+# Encontra o ficheiro de config do Alpine e muda o bind-address
+# Configure MariaDB network settings
+RUN sed -i "s|.*bind-address\s*=.*|bind-address=0.0.0.0|g" /etc/my.cnf.d/mariadb-server.cnf && \
+    sed -i "s|.*skip-networking.*|#skip-networking|g" /etc/my.cnf.d/mariadb-server.cnf || true && \
+    echo -e "\n[mysqld]\nbind-address=0.0.0.0\nport=3306" >> /etc/my.cnf.d/mariadb-server.cnf
 # Expose MySQL/MariaDB default port
 # This allows other containers (WordPress) to connect to the database
 # Note: EXPOSE is informational/documentation only - doesn't actually publish the port

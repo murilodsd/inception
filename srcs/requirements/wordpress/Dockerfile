@@ -26,6 +26,7 @@ RUN apk add --no-cache \
     php82-gd \
     php82-phar \
     php82-tokenizer \
+    mariadb-client \ 
     wget \
     curl
 
@@ -41,6 +42,9 @@ RUN wget https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.ph
     chmod +x wp-cli.phar && \
     mv wp-cli.phar /usr/local/bin/wp
 
+# Create symlink for PHP (WP-CLI needs 'php' command)
+RUN ln -sf /usr/bin/php82 /usr/bin/php
+
 # Configure PHP-FPM to listen on port 9000 (FastCGI) on all interfaces
 # This allows NGINX to communicate with PHP-FPM
 # 'sed -i': faz substituir um texto por outro em um arquivo
@@ -50,10 +54,12 @@ RUN sed -i 's/listen = 127.0.0.1:9000/listen = 9000/g' /etc/php82/php-fpm.d/www.
     # O ";" deixava a linha comentada e assim garantem que o processo rode com o usuário nobody
     sed -i 's/;listen.owner = nobody/listen.owner = nobody/g' /etc/php82/php-fpm.d/www.conf && \
     sed -i 's/;listen.group = nobody/listen.group = nobody/g' /etc/php82/php-fpm.d/www.conf && \
-
-# Cria o WordPress directory e define o usuário nobody (o usuário padrão do php-fpm no Alpine) como proprietário
-# O php-fpm precisa de permissão para escrever neste diretório (para baixar o WordPress, instalar plugins, fazer uploads, etc.).
-# O docker-compose.yml montará o volume wordpress_data neste local.
+    # Increase PHP memory limit for WP-CLI operations
+    # Default 128M is too low for WordPress download/extraction
+    sed -i 's/memory_limit = 128M/memory_limit = -1/g' /etc/php82/php.ini && \
+    # Cria o WordPress directory e define o usuário nobody (o usuário padrão do php-fpm no Alpine) como proprietário
+    # O php-fpm precisa de permissão para escrever neste diretório (para baixar o WordPress, instalar plugins, fazer uploads, etc.).
+    # O docker-compose.yml montará o volume wordpress_data neste local.
     mkdir -p /var/www/html && \
     chown -R nobody:nobody /var/www/html
 

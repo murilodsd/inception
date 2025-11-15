@@ -36,7 +36,7 @@ if [ ! -d "/var/lib/mysql/mysql" ]; then
 	# Initialize MariaDB data directory
 	# --user=mysql: Run as mysql user
 	# --datadir=/var/lib/mysql: Location for database files
-	mysql_install_db --user=mysql --datadir=/var/lib/mysql >/dev/null
+	mariadb-install-db --user=mysql --datadir=/var/lib/mysql >/dev/null
 
 	echo "MariaDB data directory initialized."
 
@@ -103,6 +103,4 @@ echo "=== Starting MariaDB Server ==="
 # 'exec': Substitue o processo deste script pelo processo (mysqld), mysqld se torna o processo principal mantendo o container vivo.
 # --user=mysql: Run as mysql user
 # --datadir=/var/lib/mysql: Database files location
-# --bind-address=0.0.0.0: Listen on all container network interfaces (allows connections from other containers)
-# network interfaces: lo (loopback) + eth0 (network inception). Cada network adicional criaria uma nova interface.
-exec /usr/bin/mysqld --user=mysql --datadir=/var/lib/mysql --bind-address=0.0.0.0
+exec /usr/bin/mariadbd --user=mysql --datadir=/var/lib/mysql

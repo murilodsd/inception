@@ -84,6 +84,8 @@ secrets:
 # The idea is that Docker manages 100% of that data.
 volumes:
   mariadb_data:
+    driver: local
+    driver_opts:
       # 'type' especifica o tipo de filesystem. Ao usar 'bind', 
       # não estamos criando um novo filesystem, apenas espelhando 
       # um diretório. 'none' é o valor correto aqui.
