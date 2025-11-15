@@ -17,6 +17,43 @@ https://mde-souz.42.fr
 - Ver redes criadas => docker network ls
 - Ver containers na rede => docker network inspect inception
 - teste para ver se reinicia => docker exec mariadb killall mariadbd
+- Testes Específicos da Avaliação
+1. NGINX (porta 443 apenas)
+**Deve FALHAR (porta 80 bloqueada)**
+curl http://mde-souz.42.fr
+**Deve FUNCIONAR (porta 443)**
+curl -k https://mde-souz.42.fr
+2. Volumes (path correto)
+**Deve mostrar: "Device": "/home/mde-souz/data/mariadb"**
+docker volume inspect inception_mariadb_data
+**Deve mostrar: "Device": "/home/mde-souz/data/wordpress"**
+docker volume inspect inception_wordpress_data
+3. MariaDB (login no banco)
+**O avaliador pedirá para fazer login**
+docker exec -it mariadb mysql -u wpuser -p
+**Senha: conteúdo de secrets/db_password.txt**
+**Verificar database não vazio**
+SHOW DATABASES;
+USE wordpress;
+SHOW TABLES;
+4. Persistência
+**Fazer alteração no WordPress**
+**Reiniciar VM**
+sudo reboot
+**Após reboot**
+make
+**Verificar que alterações persistiram**
+📝 Explicações que Você Deve Saber
+1. Docker vs Docker Compose
+**Docker:** Roda containers individuais
+**Docker Compose:** Orquestra múltiplos containers (define network, volumes, dependências)
+2. Docker vs VMs
+**VMs:** Sistema operacional completo, mais pesado
+**Docker:** Compartilha kernel do host, mais leve e rápido
+3. Docker Network
+Rede inception (bridge) permite containers se comunicarem por nome
+wordpress pode acessar mariadb:3306
+nginx pode acessar wordpress:9000
 
 # EVALUTING
 - Alpine menor e mais rápido

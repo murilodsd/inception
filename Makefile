@@ -8,22 +8,23 @@ all: up
 # Create necessary directories and start containers
 up:
 	@printf "Building configuration ${NAME}...\n"
-#	Create the directories on the host that will be used as bind mounts.
 	@mkdir -p $(DATA_PATH)/wordpress
 	@mkdir -p $(DATA_PATH)/mariadb
-#	Ensure the host directory owner matches the in-container UID
-#	for nginx and www-data (Alpine's default UID is 82).
-	@sudo chown -R 82:82 $(DATA_PATH)/wordpress
-#	Ensure the host directory owner matches the in-container UID
-#	for mariadb (Alpine's default UID is 999).
-	@sudo chown -R 999:999 $(DATA_PATH)/mariadb
-#	Run docker-compose in daemon mode (-d) building the images (--build) before starting the containers.
-#	Docker Compose automatically looks for the .env file in the same directory as docker-compose.yml	
+#	Build das imagens (necessário antes de inspecionar usuários dentro dos containers).
+	@docker-compose -f $(COMPOSE_FILE) build
+#	Detecção dinâmica dos UIDs dentro das imagens já construídas.
+#	Para WordPress tenta www-data, senão fallback para nobody.
+	@WP_UID=$$(docker-compose -f $(COMPOSE_FILE) run --rm wordpress sh -c 'id -u www-data 2>/dev/null || id -u nobody'); \
+	DB_UID=$$(docker-compose -f $(COMPOSE_FILE) run --rm mariadb sh -c 'id -u mysql'); \
+	printf "Detected WordPress UID=%s MariaDB UID=%s\n" $$WP_UID $$DB_UID; \
+	sudo chown -R $$WP_UID:$$WP_UID $(DATA_PATH)/wordpress; \
+	sudo chown -R $$DB_UID:$$DB_UID $(DATA_PATH)/mariadb
+#	Sobe os serviços já com permissões corretas
 	@docker-compose -f $(COMPOSE_FILE) up -d --build
 
 # Stop and remove containers
 down:
-	@printf "Stopping configuration ${name}...\n"
+	@printf "Stopping configuration ${NAME}...\n"
 	@docker-compose -f $(COMPOSE_FILE) down
 
 # Stop containers without removing them
@@ -36,7 +37,7 @@ start:
 
 # Remove containers and clean Docker system
 clean: down
-	@printf "Cleaning configuration ${name}...\n"
+	@printf "Cleaning configuration ${NAME}...\n"
 #	Remove all unused containers, networks, images (both dangling and unreferenced)
 #	-a: remove all unused images, not just dangling ones
 #	-f: do not prompt for confirmation
