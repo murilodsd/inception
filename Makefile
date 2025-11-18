@@ -6,25 +6,26 @@ COMPOSE_FILE = srcs/docker-compose.yml
 all: up
 
 # Create necessary directories and start containers
+# Use for normal workflow (start/restart)
 up:
 	@printf "Building configuration ${NAME}...\n"
 	@mkdir -p $(DATA_PATH)/wordpress
 	@mkdir -p $(DATA_PATH)/mariadb
-#	Build das imagens sem usar cache, garantindo sempre imagens novas
-#	--no-cache: Não usa cache durante o build
-#	--pull: Sempre puxa a imagem base mais recente
+#	Build images (uses cache if nothing changed = FAST)
+	@docker-compose -f $(COMPOSE_FILE) build
+#	Start services
+	@docker-compose -f $(COMPOSE_FILE) up -d
+
+# Rebuild everything from scratch
+# Use when you change Dockerfile or scripts
+rebuild:
+	@printf "Rebuilding configuration ${NAME}...\n"
+	@mkdir -p $(DATA_PATH)/wordpress
+	@mkdir -p $(DATA_PATH)/mariadb
+#	Build without cache (ensures fresh images)
 	@docker-compose -f $(COMPOSE_FILE) build --no-cache --pull
-	@chmod +x srcs/requirements/wordpress/tools/init-wordpress.sh
-	@chmod +x srcs/requirements/mariadb/tools/init-db.sh
-#	Detecção dinâmica dos UIDs dentro das imagens já construídas.
-#	Para WordPress tenta www-data, senão fallback para nobody.
-	@sudo chown -R 82:82 $(DATA_PATH)/wordpress
-	@sudo chown -R 999:999 $(DATA_PATH)/mariadb
-	@sudo chmod -R 755 $(DATA_PATH)/wordpress
-	@sudo chmod -R 755 $(DATA_PATH)/mariadb
-#	Sobe os serviços já com permissões corretas
-#	--force-recreate: Força a recriação dos containers mesmo se não houver mudanças
-	@docker-compose -f $(COMPOSE_FILE) up -d --build --force-recreate
+#	Start services
+	@docker-compose -f $(COMPOSE_FILE) up -d
 
 # Stop and remove containers
 down:

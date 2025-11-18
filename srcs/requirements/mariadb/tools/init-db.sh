@@ -96,6 +96,9 @@ if [ ! -d "/var/lib/mysql/mysql" ]; then
 
 fi
 
+echo "Ensuring data directory permissions for user 'mysql'..."
+chown -R mysql:mysql /var/lib/mysql
+
 echo "=== Starting MariaDB Server ==="
 
 # Start MariaDB in foreground mode
