@@ -8,6 +8,7 @@ services:
       context: requirements/nginx
       # Build from Dockerfile in requirements/nginx/
       dockerfile: Dockerfile
+    image: nginx
     container_name: nginx
     depends_on:
       - wordpress
@@ -29,6 +30,7 @@ services:
 
   mariadb:
     build: requirements/mariadb
+    image: mariadb 
     container_name: mariadb
     volumes:
       # Database files must persist across container restarts
@@ -49,6 +51,7 @@ services:
 
   wordpress:
     build: requirements/wordpress
+    image: wordpress
     container_name: wordpress
     depends_on:
       # WordPress needs database to be available
@@ -84,21 +87,23 @@ secrets:
 # The idea is that Docker manages 100% of that data.
 volumes:
   mariadb_data:
+    name: mariadb_data
     driver: local
     driver_opts:
-      # 'type' especifica o tipo de filesystem. Ao usar 'bind', 
-      # não estamos criando um novo filesystem, apenas espelhando 
-      # um diretório. 'none' é o valor correto aqui.
+      # 'type' specifies the filesystem type. When using 'bind',
+      # we are not creating a new filesystem, just mirroring
+      # a directory. 'none' is the correct value here.
       type: none
       # Bind mount option: directly mount host directory into container
       # Bind mount allows data to survive 'docker-compose down -v'
       # and makes backups easier (direct host access)
       o: bind
-      # é usado, 'device' especifica O CAMINHO ABSOLUTO NA MÁQUINA HOST que você quer "espelhar".
+      # is used, 'device' specifies THE ABSOLUTE PATH ON THE HOST MACHINE you want to "mirror".
       device: /home/mde-souz/data/mariadb
 
 # Using bind mount instead of named volume because we need direct access to host files.
   wordpress_data:
+    name: wordpress_data
     driver: local
     driver_opts:
       type: none
@@ -115,5 +120,5 @@ volumes:
 # - Only exposed ports (like 443 for nginx) are accessible from the host
 networks:
   inception:
-
+    name: inception
     driver: bridge
