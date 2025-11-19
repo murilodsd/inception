@@ -115,6 +115,5 @@ volumes:
 # - Only exposed ports (like 443 for nginx) are accessible from the host
 networks:
   inception:
-    # Bridge network enables containers to communicate using service names
-    # (e.g., wordpress can reach mariadb:3306)
+
     driver: bridge
