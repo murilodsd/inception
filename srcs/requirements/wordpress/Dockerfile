@@ -1,17 +1,17 @@
 # ============================================================
-# BUILD TIME (docker build) - Preparação da imagem
+# BUILD TIME (docker build) - Image Preparation
 # ============================================================
 
 # Use Alpine Linux for smaller image size compared to Ubuntu and Debian
 # penultimate-stable ensures stability while being recent
-# Começa com uma imagem base
+# Starts with a base image
 FROM alpine:3.21
 
 # Update package manager and upgrade all installed packages
 RUN apk update && apk upgrade
 
 # Install PHP and PHP-FPM and required PHP extensions for WordPress
-# Ferramentas para baixar o WP-CLI e o próprio WordPress.
+# Tools to download WP-CLI and WordPress itself.
 # --no-cache: don't cache package index (smaller image)
 RUN apk add --no-cache \
     php82 \
@@ -35,9 +35,9 @@ RUN mkdir -p /run/php
 
 # Download install WP-CLI (WordPress Command Line Interface)
 # WP-CLI allows us to install and configure WordPress from the command line
-# O .phar (PHP Archive) é um pacote que contém todo o programa WP-CLI em um único arquivo, já pronto para ser executado pelo PHP. 
-# move para /usr/local/bin/wp (esta na variavel PATH). Renomeia o arquivo de wp-cli.phar para apenas wp
-# Agora é possivel executar o comando 'wp'
+# The .phar (PHP Archive) is a package that contains the entire WP-CLI program in a single file, ready to be executed by PHP.
+# Move to /usr/local/bin/wp (which is in the PATH variable). Renames the file from wp-cli.phar to just wp.
+# Now it is possible to run the 'wp' command.
 RUN wget https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar && \
     chmod +x wp-cli.phar && \
     mv wp-cli.phar /usr/local/bin/wp
@@ -47,19 +47,19 @@ RUN ln -sf /usr/bin/php82 /usr/bin/php
 
 # Configure PHP-FPM to listen on port 9000 (FastCGI) on all interfaces
 # This allows NGINX to communicate with PHP-FPM
-# 'sed -i': faz substituir um texto por outro em um arquivo
+# 'sed -i': replaces text in a file.
 
-# Faz ouvir em todos os endereços de rede (0.0.0.0) na porta 9000, antes so ouvia de conexoes vida da propria maquina (localhost)
+# Makes it listen on all network addresses (0.0.0.0) on port 9000, before it only listened for connections from the machine itself (localhost).
 RUN sed -i 's/listen = 127.0.0.1:9000/listen = 9000/g' /etc/php82/php-fpm.d/www.conf && \
-    # O ";" deixava a linha comentada e assim garantem que o processo rode com o usuário nobody
+    # The ";" commented out the line, this ensures that the process runs as the nobody user.
     sed -i 's/;listen.owner = nobody/listen.owner = nobody/g' /etc/php82/php-fpm.d/www.conf && \
     sed -i 's/;listen.group = nobody/listen.group = nobody/g' /etc/php82/php-fpm.d/www.conf && \
     # Increase PHP memory limit for WP-CLI operations
     # Default 128M is too low for WordPress download/extraction
     sed -i 's/memory_limit = 128M/memory_limit = -1/g' /etc/php82/php.ini && \
-    # Cria o WordPress directory e define o usuário nobody (o usuário padrão do php-fpm no Alpine) como proprietário
-    # O php-fpm precisa de permissão para escrever neste diretório (para baixar o WordPress, instalar plugins, fazer uploads, etc.).
-    # O docker-compose.yml montará o volume wordpress_data neste local.
+    # Creates the WordPress directory and sets the nobody user (the default php-fpm user in Alpine) as the owner.
+    # php-fpm needs permission to write to this directory (to download WordPress, install plugins, handle uploads, etc.).
+    # The docker-compose.yml will mount the wordpress_data volume at this location.
     mkdir -p /var/www/html && \
     chown -R nobody:nobody /var/www/html
 
@@ -78,22 +78,22 @@ RUN chmod +x /usr/local/bin/init-wordpress.sh
 EXPOSE 9000
 
 # Set working directory
-# Qualquer comando (como os do wp-cli no script) será executado a partir daqui.
+# Any command (like those from wp-cli in the script) will be executed from here.
 WORKDIR /var/www/html
 
 # ============================================================
-# RUN TIME (docker build) - Execução do Container
+# RUN TIME (docker run) - Container Execution
 # ============================================================
 
 # --- Build Time vs. Run Time ---
 # All instructions above (RUN, COPY, EXPOSE, etc.) are executed *during the image build*.
 # The CMD or ENTRYPOINT instruction below is the command that runs *when the container starts*.
 
-# =========== CMD VS ENTRYPOINT ===============
-# 'CMD': Fornecer um comando padrão. 
-# Se você adicionar qualquer comando ao docker run (ou um command: no docker-compose.yml), o CMD inteiro é ignorado e substituído.
-# 'ENTRYPOINT': executável principal e não-substituível do container. O container é definido por este comando.
-# qualquer comando que você passar via docker run (ou command: no docker-compose.yml) será anexado como argumento ao ENTRYPOINT.
+# =========== CMD VS ENTRYPOINT =============
+# 'CMD': Provides a default command.
+# If you add any command to `docker run` (or a `command:` in docker-compose.yml), the entire CMD is ignored and replaced.
+# 'ENTRYPOINT': The main, non-replaceable executable of the container. The container is defined by this command.
+# Any command you pass via `docker run` (or `command:` in docker-compose.yml) will be appended as an argument to the ENTRYPOINT.
 
 # Run the initialization script
 # This process becomes PID 1 of the container

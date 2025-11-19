@@ -1,10 +1,10 @@
 # ============================================================
-# BUILD TIME (docker build) - Preparação da imagem
+# BUILD TIME (docker build) - Image Preparation
 # ============================================================
 
 # Use Alpine Linux for smaller image size compared to Ubuntu and Debian
 # penultimate-stable ensures stability while being recent
-# Começa com uma imagem base
+# Starts with a base image
 FROM alpine:3.21
 
 # Update package manager and upgrade all installed packages
@@ -47,28 +47,27 @@ COPY conf/nginx.conf /etc/nginx/http.d/default.conf
 EXPOSE 443
 
 # ============================================================
-# RUN TIME (docker build) - Execução do Container
+# RUN TIME (docker run) - Container Execution
 # ============================================================
 
 # --- Build Time vs. Run Time ---
 # All instructions above (RUN, COPY, EXPOSE, etc.) are executed *during the image build*.
 # The CMD or ENTRYPOINT instruction below is the command that runs *when the container starts*.
 
-# =========== CMD VS ENTRYPOINT ===============
-# 'CMD': Fornecer um comando padrão. 
-# Se você adicionar qualquer comando ao docker run (ou um command: no docker-compose.yml), o CMD inteiro é ignorado e substituído.
-# 'ENTRYPOINT': executável principal e não-substituível do container. O container é definido por este comando.
-# qualquer comando que você passar via docker run (ou command: no docker-compose.yml) será anexado como argumento ao ENTRYPOINT.
+# =========== CMD VS ENTRYPOINT =============
+# 'CMD': Provides a default command.
+# If you add any command to `docker run` (or a `command:` in docker-compose.yml), the entire CMD is ignored and replaced.
+# 'ENTRYPOINT': The main, non-replaceable executable of the container. The container is defined by this command.
+# Any command you pass via `docker run` (or `command:` in docker-compose.yml) will be appended as an argument to the ENTRYPOINT.
 
 # Start NGINX in foreground (daemon off required for Docker)
 # By default, NGINX runs as a daemon (in the background). If this happened, Docker would think
 # the main process has terminated and would shut down the container immediately.
 # "daemon off;" forces NGINX to run in the foreground, keeping the container alive.
-
 # This process becomes PID 1 of the container
 # When this process terminates (exits), the entire container will stop
 # Note: If PID 1 freezes (hangs) but doesn't exit, the container
 # will remain running but unresponsive, and restart policies won't help.
-# se o Nginx fizer isso (ir para o background), o PID 1 (o comando original) termina e o container morre.
-# Por isso, quase todo software de servidor tem uma flag especial para impedir esse comportamento e forçá-lo a ficar em foreground.
+# If Nginx does this (goes to the background), PID 1 (the original command) terminates and the container dies.
+# That's why almost all server software has a special flag to prevent this behavior and force it to stay in the foreground.
 CMD ["nginx", "-g", "daemon off;"]

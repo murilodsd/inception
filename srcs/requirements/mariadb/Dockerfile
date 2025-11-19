@@ -1,10 +1,10 @@
 # ============================================================
-# BUILD TIME (docker build) - Preparação da imagem
+# BUILD TIME (docker build) - Image Preparation
 # ============================================================
 
 # Use Alpine Linux for smaller image size compared to Ubuntu and Debian
 # penultimate-stable ensures stability while being recent
-# Começa com uma imagem base
+# Starts with a base image
 FROM alpine:3.21
 
 # Update package manager and upgrade all installed packages
@@ -12,11 +12,11 @@ RUN apk update && apk upgrade
 
 # Install MariaDB and MariaDB client tools
 # --no-cache: don't cache package index (smaller image)
-# 'mariadb': software principal do servidor (o processo mysqld ou mariadbd).
-# escuta por conexões (na porta 3306), gerencia os arquivos de dados (em /var/lib/mysql ), e executa as consultas SQL.
-# 'mariadb-client': Conjunto de ferramentas de linha de comando para comunicar-se com um servidor MariaDB.
-# mysql (para se conectar e enviar consultas) e mysqladmin (para tarefas administrativas, como criar/excluir bancos de dados ou desligar o servidor).	
-# O script init-db.sh precisa dessas ferramentas.
+# 'mariadb': The main server software (the mysqld or mariadbd process).
+# It listens for connections (on port 3306), manages data files (in /var/lib/mysql), and executes SQL queries.
+# 'mariadb-client': A set of command-line tools to communicate with a MariaDB server.
+# mysql (to connect and send queries) and mysqladmin (for administrative tasks, like creating/deleting databases or shutting down the server).
+# The init-db.sh script needs these tools.
 RUN apk add --no-cache \
     mariadb \
     mariadb-client
@@ -37,7 +37,7 @@ RUN chmod +x /usr/local/bin/init-db.sh
 # 4. Stop temporary instance
 # 5. Start MariaDB in foreground mode
 
-# Encontra o ficheiro de config do Alpine e muda o bind-address
+# Finds the Alpine config file and changes the bind-address
 # Configure MariaDB network settings
 RUN sed -i "s|.*bind-address\s*=.*|bind-address=0.0.0.0|g" /etc/my.cnf.d/mariadb-server.cnf && \
     sed -i "s|.*skip-networking.*|#skip-networking|g" /etc/my.cnf.d/mariadb-server.cnf || true && \
@@ -48,18 +48,18 @@ RUN sed -i "s|.*bind-address\s*=.*|bind-address=0.0.0.0|g" /etc/my.cnf.d/mariadb
 EXPOSE 3306
 
 # ============================================================
-# RUN TIME (docker build) - Execução do Container
+# RUN TIME (docker run) - Container Execution
 # ============================================================
 
 # --- Build Time vs. Run Time ---
 # All instructions above (RUN, COPY, EXPOSE, etc.) are executed *during the image build*.
 # The CMD or ENTRYPOINT instruction below is the command that runs *when the container starts*.
 
-# =========== CMD VS ENTRYPOINT ===============
-# 'CMD': Fornecer um comando padrão. 
-# Se você adicionar qualquer comando ao docker run (ou um command: no docker-compose.yml), o CMD inteiro é ignorado e substituído.
-# 'ENTRYPOINT': executável principal e não-substituível do container. O container é definido por este comando.
-# qualquer comando que você passar via docker run (ou command: no docker-compose.yml) será anexado como argumento ao ENTRYPOINT.
+# =========== CMD VS ENTRYPOINT =============
+# 'CMD': Provides a default command.
+# If you add any command to `docker run` (or a `command:` in docker-compose.yml), the entire CMD is ignored and replaced.
+# 'ENTRYPOINT': The main, non-replaceable executable of the container. The container is defined by this command.
+# Any command you pass via `docker run` (or `command:` in docker-compose.yml) will be appended as an argument to the ENTRYPOINT.
 
 # Run the initialization script
 # This process becomes PID 1 of the container

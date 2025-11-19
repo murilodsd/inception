@@ -2,7 +2,7 @@
 # WordPress initialization script
 # This script downloads, configures, and installs WordPress with WP-CLI
 
-# Segurança: sai imediatamente se um comando tiver status de saída diferente de 0
+# Security: exit immediately if a command exits with a non-zero status
 set -e
 
 echo "=== WordPress Initialization Started ==="
@@ -50,23 +50,23 @@ done
 echo "MariaDB and database are ready!"
 
 # Check if WordPress is already installed
-# Garante que o script de instalação (download, criação de usuários) só rode na primeira vez
+# This ensures the installation script (download, user creation) only runs the first time
 if ! wp core is-installed --allow-root 2>/dev/null; then
     echo "WordPress not found. Downloading WordPress..."
 
-    # Muda o diretorio de execução do script para /var/www/html
-    # mas na teoria nao precisa, pois o dockerfile define WORKDIR como /var/www/html
+    # Change the script's execution directory to /var/www/html
+    # In theory, this is not needed as the Dockerfile sets WORKDIR to /var/www/html
     cd /var/www/html
     
     # Download WordPress core files
-    # Baixa os arquivos principais do WordPress no diretório atual (/var/www/html)
+    # Downloads the main WordPress files into the current directory (/var/www/html)
     wp core download --allow-root
     
     echo "WordPress downloaded successfully."
     
     # Create wp-config.php with database credentials
-    # lê as informações do banco de dados (${WORDPRESS_DB_NAME}, ${WORDPRESS_DB_USER}, etc.)
-    # diretamente das variáveis de ambiente que foram injetadas no arquivo .env
+    # Reads the database information (${WORDPRESS_DB_NAME}, ${WORDPRESS_DB_USER}, etc.)
+    # directly from the environment variables injected via the .env file
     echo "Creating wp-config.php..."
     wp config create \
         --dbname="${WORDPRESS_DB_NAME}" \
@@ -78,8 +78,8 @@ if ! wp core is-installed --allow-root 2>/dev/null; then
     echo "wp-config.php created successfully."
     
     # Install WordPress
-    # cria as tabelas no banco de dados
-    # configura o site, lendo as variáveis de ambiente (como ${WP_URL}, ${WP_TITLE}, ${WP_ADMIN_USER}, etc.) para criar o usuário administrador
+    # Creates the tables in the database
+    # Configures the site, reading environment variables (like ${WP_URL}, ${WP_TITLE}, ${WP_ADMIN_USER}, etc.) to create the admin user
     echo "Installing WordPress..."
     wp core install \
         --url="${WP_URL}" \
@@ -108,8 +108,8 @@ else
 fi
 
 # Set correct permissions
-# Como o php-fpm irá rodar como o usuário nobody (configurado no Dockerfile),
-# é crucial que esse usuário seja o "dono" dos arquivos para poder gerenciá-los
+# Since php-fpm will run as the 'nobody' user (configured in the Dockerfile),
+# it is crucial that this user "owns" the files to be able to manage them
 echo "Setting file permissions..."
 chown -R nobody:nobody /var/www/html
 chmod -R 755 /var/www/html
@@ -118,12 +118,12 @@ echo "=== WordPress Initialization Completed ==="
 echo "=== Starting PHP-FPM ==="
 
 # Start PHP-FPM in foreground mode
-# 'exec': Substitui o processo do script bash pelo processo php-fpm.
-# Isso faz com que o php-fpm se torne o processo principal (PID 1) do contêiner
+# 'exec': Replaces the bash script's process with the php-fpm process.
+# This makes php-fpm the main process (PID 1) of the container.
 # '-F': Run in foreground (required for Docker)
-# Se ele rodasse em background (modo daemon), o Docker acharia que o trabalho terminou e desligaria o contêiner
-# Não podemos usar loop
-# '-R': Remove a restrição que não permiria o atuar como root
+# If it ran in the background (daemon mode), Docker would think the job is done and shut down the container.
+# We cannot use a loop.
+# '-R': Allow the master process to run as root.
 # php-fpm master process run as root
 # worker processes will run as the user specified in php-fpm.conf('nobody')
 exec php-fpm82 -F -R
